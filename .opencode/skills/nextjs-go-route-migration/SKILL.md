@@ -3,7 +3,7 @@ name: nextjs-go-route-migration
 description: Migrate Next.js App Router route.ts handlers to experimental Go route.go handlers. Use when adding Go Route Handlers, converting TypeScript API routes to Go, enabling experimental.goRoutes, choosing JSON/SQLite storage for Go routes, writing parity tests, or debugging Go route build/runtime issues such as CGO-disabled SQLite, bracket route directories, ParamValues, or deployment.
 license: MIT
 metadata:
-  author: juani
+  author: jmr85
   version: "1.0.0"
   category: framework
   tags: nextjs, go, route-handlers, migration, sqlite, turbopack

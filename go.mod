@@ -1,4 +1,4 @@
-module github.com/juani/nextjs-go-blog
+module github.com/jmr85/nextjs-go-blog
 
 go 1.24.0
 

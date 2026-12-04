@@ -10,7 +10,7 @@ export function SiteFooter() {
         </p>
         <div className="flex flex-wrap items-center gap-4">
           <a
-            href="https://github.com/juani/nextjs-go-blog"
+            href="https://github.com/jmr85/nextjs-go-blog"
             target="_blank"
             rel="noreferrer"
             className="transition hover:text-ink"

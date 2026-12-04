@@ -4,7 +4,7 @@ import (
 	"net/http"
 	"runtime"
 
-	"github.com/juani/nextjs-go-blog/internal/httpx"
+	"github.com/jmr85/nextjs-go-blog/internal/httpx"
 )
 
 type healthResponse struct {

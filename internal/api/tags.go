@@ -3,8 +3,8 @@ package api
 import (
 	"net/http"
 
-	"github.com/juani/nextjs-go-blog/internal/httpx"
-	"github.com/juani/nextjs-go-blog/internal/store"
+	"github.com/jmr85/nextjs-go-blog/internal/httpx"
+	"github.com/jmr85/nextjs-go-blog/internal/store"
 )
 
 type tagsResponse struct {

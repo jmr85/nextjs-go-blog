@@ -7,9 +7,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/juani/nextjs-go-blog/internal/config"
-	"github.com/juani/nextjs-go-blog/internal/httpx"
-	"github.com/juani/nextjs-go-blog/internal/store"
+	"github.com/jmr85/nextjs-go-blog/internal/config"
+	"github.com/jmr85/nextjs-go-blog/internal/httpx"
+	"github.com/jmr85/nextjs-go-blog/internal/store"
 )
 
 // Server bundles the dependencies shared by all Go route handlers.

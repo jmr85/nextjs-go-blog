@@ -8,8 +8,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/juani/nextjs-go-blog/internal/httpx"
-	"github.com/juani/nextjs-go-blog/internal/store"
+	"github.com/jmr85/nextjs-go-blog/internal/httpx"
+	"github.com/jmr85/nextjs-go-blog/internal/store"
 )
 
 var slugPattern = regexp.MustCompile(`^[a-z0-9]+(?:-[a-z0-9]+)*$`)

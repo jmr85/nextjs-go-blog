@@ -3,7 +3,7 @@ package route
 import (
 	"net/http"
 
-	"github.com/juani/nextjs-go-blog/internal/api"
+	"github.com/jmr85/nextjs-go-blog/internal/api"
 )
 
 // MaxDuration is parsed statically by Next.js.
