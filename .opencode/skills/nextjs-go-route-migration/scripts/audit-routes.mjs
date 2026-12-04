@@ -111,7 +111,7 @@ const CHECKS = [
   {
     label: "Prisma",
     risk: "high",
-    re: /from\s+["'](?:@prisma\/client|prisma)["']/,
+    re: /from\s+["'][^"']*prisma[^"']*["']|\bprisma\./,
   },
   {
     label: "Drizzle",

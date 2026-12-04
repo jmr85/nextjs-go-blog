@@ -2,6 +2,10 @@
 set -uo pipefail
 
 failures=0
+download_err="$(mktemp)"
+build_err="$(mktemp)"
+trap 'rm -f "$download_err" "$build_err"' EXIT
+
 ok() { printf 'OK:   %s\n' "$*"; }
 warn() { printf 'WARN: %s\n' "$*"; }
 fail() { printf 'FAIL: %s\n' "$*"; failures=$((failures + 1)); }
@@ -55,10 +59,10 @@ fi
 if [ -f go.mod ]; then
   ok "go.mod found: $(head -n 1 go.mod)"
   if [ "${SKIP_DOWNLOAD:-0}" != "1" ]; then
-    if go mod download 2>/tmp/opencode/go-mod-download.err; then
+    if go mod download 2>"$download_err"; then
       ok "go mod download"
     else
-      fail "go mod download failed (see /tmp/opencode/go-mod-download.err)"
+      fail "go mod download failed (see $download_err)"
     fi
   else
     warn "skipping go mod download (SKIP_DOWNLOAD=1)"
@@ -68,10 +72,10 @@ else
 fi
 
 if [ -d internal ]; then
-  if CGO_ENABLED=0 go build ./internal/... 2>/tmp/opencode/go-build.err; then
+  if CGO_ENABLED=0 go build ./internal/... 2>"$build_err"; then
     ok "CGO_ENABLED=0 go build ./internal/..."
   else
-    fail "CGO_ENABLED=0 go build ./internal/... failed (see /tmp/opencode/go-build.err)"
+    fail "CGO_ENABLED=0 go build ./internal/... failed (see $build_err)"
   fi
 else
   warn "no internal/ package; all third-party imports should live there"

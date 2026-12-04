@@ -28,7 +28,8 @@ cp -R "$lib_dir" "$tmp/"
 # Next re-adds this when the SDK is imported; its relative replace path does
 # not exist in the temp directory.
 if grep -q "next/go" "$tmp/go.mod"; then
-  sed -i '/next\/go/d' "$tmp/go.mod"
+  sed -i.bak '/next\/go/d' "$tmp/go.mod"
+  rm -f "$tmp/go.mod.bak"
 fi
 
 (cd "$tmp" && go mod tidy)

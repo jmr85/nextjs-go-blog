@@ -15,7 +15,8 @@ cp -R internal "$tmp/"
 
 # Next re-adds its local SDK requirement when it is actually imported.
 if grep -q "next/go" "$tmp/go.mod"; then
-  sed -i '/next\/go/d' "$tmp/go.mod"
+  sed -i.bak '/next\/go/d' "$tmp/go.mod"
+  rm -f "$tmp/go.mod.bak"
 fi
 
 (cd "$tmp" && go mod tidy)
