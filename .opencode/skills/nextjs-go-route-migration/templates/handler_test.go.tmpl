@@ -1,0 +1,62 @@
+package api
+
+import (
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"path/filepath"
+	"testing"
+
+	"{{MODULE}}/internal/store"
+)
+
+func newTestServer(t *testing.T) *Server {
+	t.Helper()
+	st, err := store.Open(filepath.Join(t.TempDir(), "test.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = st.Close() })
+	return New(st, "test-token", "http://example.test")
+}
+
+func TestGet{{ENTITY}}(t *testing.T) {
+	srv := newTestServer(t)
+
+	created, err := srv.Store.Create{{ENTITY}}(t.Context(), store.{{ENTITY}}Input{
+		Slug: "hello", Title: "Hello", Body: "World", Published: true,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	req := httptest.NewRequest(http.MethodGet, "/api/items/"+created.Slug, nil)
+	req.SetPathValue("slug", created.Slug)
+	rec := httptest.NewRecorder()
+
+	Get{{ENTITY}}(srv, rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status=%d body=%s", rec.Code, rec.Body.String())
+	}
+	var response map[string]json.RawMessage
+	if err := json.Unmarshal(rec.Body.Bytes(), &response); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := response["{{ENTITY_LOWER}}"]; !ok {
+		t.Fatalf("missing response key: %s", rec.Body.String())
+	}
+}
+
+func TestGet{{ENTITY}}NotFound(t *testing.T) {
+	srv := newTestServer(t)
+	req := httptest.NewRequest(http.MethodGet, "/api/items/missing", nil)
+	req.SetPathValue("slug", "missing")
+	rec := httptest.NewRecorder()
+
+	Get{{ENTITY}}(srv, rec, req)
+
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("expected 404, got %d", rec.Code)
+	}
+}

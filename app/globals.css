@@ -1,0 +1,133 @@
+@import "tailwindcss";
+@plugin "@tailwindcss/typography";
+
+@theme {
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
+    "Segoe UI", sans-serif;
+  --font-serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua",
+    Georgia, serif;
+  --font-mono: "SFMono-Regular", "SF Mono", Consolas, "Liberation Mono", Menlo,
+    monospace;
+
+  --color-paper: #f7f4ee;
+  --color-card: #fffdf8;
+  --color-ink: #1d1a17;
+  --color-muted: #6b655f;
+  --color-line: #e2ddd4;
+  --color-accent: #0f766e;
+  --color-accent-soft: #d9f0ec;
+  --color-warm: #b45309;
+
+  --animate-rise: rise 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    background-color: var(--color-paper);
+    background-image: radial-gradient(
+      circle at 1px 1px,
+      rgba(29, 26, 23, 0.045) 1px,
+      transparent 0
+    );
+    background-size: 22px 22px;
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    text-rendering: optimizeLegibility;
+  }
+
+  ::selection {
+    background: var(--color-accent-soft);
+    color: var(--color-ink);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 3px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+.prose-blog {
+  --tw-prose-body: var(--color-ink);
+  --tw-prose-headings: var(--color-ink);
+  --tw-prose-lead: var(--color-muted);
+  --tw-prose-links: var(--color-accent);
+  --tw-prose-bold: var(--color-ink);
+  --tw-prose-counters: var(--color-muted);
+  --tw-prose-bullets: var(--color-accent);
+  --tw-prose-hr: var(--color-line);
+  --tw-prose-quotes: var(--color-ink);
+  --tw-prose-quote-borders: var(--color-accent);
+  --tw-prose-captions: var(--color-muted);
+  --tw-prose-code: var(--color-ink);
+  --tw-prose-pre-code: #f5f1e8;
+  --tw-prose-pre-bg: #211e1a;
+  --tw-prose-th-borders: var(--color-line);
+  --tw-prose-td-borders: var(--color-line);
+}
+
+.prose-blog :where(h2, h3, h4) {
+  font-family: var(--font-serif);
+  letter-spacing: -0.02em;
+}
+
+.prose-blog :where(pre) {
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 0.9rem;
+  box-shadow: 0 18px 50px -30px rgba(29, 26, 23, 0.8);
+}
+
+.prose-blog :where(code):not(:where(pre *)) {
+  background: var(--color-accent-soft);
+  border-radius: 0.35rem;
+  font-weight: 500;
+  padding: 0.12rem 0.35rem;
+}
+
+.prose-blog :where(code):not(:where(pre *))::before,
+.prose-blog :where(code):not(:where(pre *))::after {
+  content: "";
+}
+
+.prose-blog :where(blockquote) {
+  font-style: normal;
+  font-weight: 400;
+  border-left-width: 3px;
+}
+
+.prose-blog :where(blockquote p:first-of-type)::before,
+.prose-blog :where(blockquote p:last-of-type)::after {
+  content: "";
+}
+
+.prose-blog :where(a):hover {
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+}

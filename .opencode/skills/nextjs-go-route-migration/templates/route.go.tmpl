@@ -1,0 +1,12 @@
+package route
+
+import (
+	"net/http"
+
+	"{{MODULE}}/internal/api"
+)
+
+// {{METHOD}} {{ROUTE}}
+func {{METHOD}}(w http.ResponseWriter, r *http.Request) {
+	api.Handle(api.{{HANDLER}})(w, r)
+}

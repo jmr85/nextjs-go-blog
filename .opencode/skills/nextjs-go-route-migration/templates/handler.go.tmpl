@@ -1,0 +1,78 @@
+package api
+
+import (
+	"errors"
+	"net/http"
+	"strings"
+
+	"{{MODULE}}/internal/httpx"
+	"{{MODULE}}/internal/store"
+)
+
+// Get{{ENTITY}} handles GET {{ROUTE}}.
+func Get{{ENTITY}}(s *Server, w http.ResponseWriter, r *http.Request) {
+	slug := strings.TrimSpace(r.PathValue("slug"))
+	if slug == "" {
+		httpx.Error(w, http.StatusBadRequest, "invalid_slug", "Slug is required")
+		return
+	}
+
+	item, err := s.Store.Get{{ENTITY}}(r.Context(), slug)
+	if err != nil {
+		if errors.Is(err, store.ErrNotFound) {
+			httpx.Error(w, http.StatusNotFound, "not_found", "{{ENTITY}} not found")
+			return
+		}
+		httpx.Error(w, http.StatusInternalServerError, "internal_error", "Internal server error")
+		return
+	}
+
+	httpx.JSON(w, http.StatusOK, map[string]any{"{{ENTITY_LOWER}}": item})
+}
+
+// Create{{ENTITY}} handles POST {{COLLECTION_ROUTE}}.
+func Create{{ENTITY}}(s *Server, w http.ResponseWriter, r *http.Request) {
+	if !s.requireWrite(w, r) {
+		return
+	}
+
+	var input struct {
+		Slug    string `json:"slug"`
+		Title   string `json:"title"`
+		Body    string `json:"body"`
+		Tags    []string `json:"tags"`
+		Published bool `json:"published"`
+	}
+	if err := httpx.DecodeJSON(w, r, &input, 1<<20); err != nil {
+		httpx.Error(w, http.StatusBadRequest, "invalid_json", "Invalid JSON body")
+		return
+	}
+
+	input.Title = strings.TrimSpace(input.Title)
+	input.Body = strings.TrimSpace(input.Body)
+	if input.Title == "" {
+		httpx.Error(w, http.StatusUnprocessableEntity, "validation_error", "title is required")
+		return
+	}
+	if input.Slug == "" {
+		input.Slug = slugify(input.Title)
+	}
+
+	item, err := s.Store.Create{{ENTITY}}(r.Context(), store.{{ENTITY}}Input{
+		Slug:      input.Slug,
+		Title:     input.Title,
+		Body:      input.Body,
+		Tags:      input.Tags,
+		Published: input.Published,
+	})
+	if err != nil {
+		if errors.Is(err, store.ErrConflict) {
+			httpx.Error(w, http.StatusConflict, "conflict", "A {{ENTITY_LOWER}} with that slug already exists")
+			return
+		}
+		httpx.Error(w, http.StatusInternalServerError, "internal_error", "Internal server error")
+		return
+	}
+
+	httpx.JSON(w, http.StatusCreated, map[string]any{"{{ENTITY_LOWER}}": item})
+}

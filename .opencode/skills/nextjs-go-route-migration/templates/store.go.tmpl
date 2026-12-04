@@ -1,0 +1,110 @@
+package store
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+	"time"
+
+	_ "modernc.org/sqlite"
+)
+
+var ErrNotFound = errors.New("not found")
+var ErrConflict = errors.New("conflict")
+
+//go:embed schema.sql
+var schemaSQL string
+
+type Store struct {
+	db *sql.DB
+}
+
+func Open(path string) (*Store, error) {
+	if strings.TrimSpace(path) == "" {
+		path = "data/app.db"
+	}
+	if dir := filepath.Dir(path); dir != "." && dir != "" {
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			return nil, fmt.Errorf("create db dir: %w", err)
+		}
+	}
+
+	db, err := sql.Open("sqlite", path)
+	if err != nil {
+		return nil, fmt.Errorf("open sqlite: %w", err)
+	}
+	db.SetMaxOpenConns(1)
+	db.SetMaxIdleConns(1)
+
+	for _, pragma := range []string{
+		"PRAGMA journal_mode=WAL;",
+		"PRAGMA busy_timeout=5000;",
+		"PRAGMA foreign_keys=ON;",
+		"PRAGMA synchronous=NORMAL;",
+	} {
+		if _, err := db.Exec(pragma); err != nil {
+			db.Close()
+			return nil, fmt.Errorf("pragma: %w", err)
+		}
+	}
+
+	if _, err := db.Exec(schemaSQL); err != nil {
+		db.Close()
+		return nil, fmt.Errorf("schema: %w", err)
+	}
+	return &Store{db: db}, nil
+}
+
+func (s *Store) Close() error { return s.db.Close() }
+
+func (s *Store) Ping(ctx context.Context) error { return s.db.PingContext(ctx) }
+
+// Get{{ENTITY}} returns one row by slug.
+func (s *Store) Get{{ENTITY}}(ctx context.Context, slug string) (*{{ENTITY}}, error) {
+	row := s.db.QueryRowContext(ctx, `
+		SELECT id, slug, title, body, published, created_at, updated_at
+		FROM items
+		WHERE slug = ?
+	`, slug)
+
+	var item {{ENTITY}}
+	var published int
+	var created, updated string
+	if err := row.Scan(&item.ID, &item.Slug, &item.Title, &item.Body, &published, &created, &updated); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, ErrNotFound
+		}
+		return nil, fmt.Errorf("get: %w", err)
+	}
+	item.Published = published != 0
+	item.CreatedAt, _ = time.Parse(time.RFC3339, created)
+	item.UpdatedAt, _ = time.Parse(time.RFC3339, updated)
+	return &item, nil
+}
+
+// Create{{ENTITY}} inserts one row.
+func (s *Store) Create{{ENTITY}}(ctx context.Context, input {{ENTITY}}Input) (*{{ENTITY}}, error) {
+	now := time.Now().UTC().Format(time.RFC3339)
+	_, err := s.db.ExecContext(ctx, `
+		INSERT INTO items (slug, title, body, published, created_at, updated_at)
+		VALUES (?, ?, ?, ?, ?, ?)
+	`, input.Slug, input.Title, input.Body, boolToInt(input.Published), now, now)
+	if err != nil {
+		if strings.Contains(strings.ToLower(err.Error()), "unique constraint") {
+			return nil, ErrConflict
+		}
+		return nil, fmt.Errorf("insert: %w", err)
+	}
+	return s.Get{{ENTITY}}(ctx, input.Slug)
+}
+
+func boolToInt(value bool) int {
+	if value {
+		return 1
+	}
+	return 0
+}
