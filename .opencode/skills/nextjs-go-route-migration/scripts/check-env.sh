@@ -58,6 +58,16 @@ fi
 
 if [ -f go.mod ]; then
   ok "go.mod found: $(head -n 1 go.mod)"
+  go_mod_version="$(awk '/^go /{print $2; exit}' go.mod)"
+  if [ -n "$go_mod_version" ] && command -v go >/dev/null 2>&1; then
+    gm_major="$(printf '%s' "$go_mod_version" | cut -d. -f1)"
+    gm_minor="$(printf '%s' "$go_mod_version" | cut -d. -f2)"
+    if [ "${go_major:-0}" -lt "${gm_major:-0}" ] || { [ "${go_major:-0}" -eq "${gm_major:-0}" ] && [ "${go_minor:-0}" -lt "${gm_minor:-0}" ]; }; then
+      fail "go.mod requires Go $go_mod_version but local Go is $go_version"
+    else
+      ok "go.mod requires Go $go_mod_version"
+    fi
+  fi
   if [ "${SKIP_DOWNLOAD:-0}" != "1" ]; then
     if go mod download 2>"$download_err"; then
       ok "go mod download"
@@ -79,6 +89,22 @@ if [ -d internal ]; then
   fi
 else
   warn "no internal/ package; all third-party imports should live there"
+fi
+
+if [ -n "${DATABASE_URL:-}" ] || [ -n "${POSTGRES_URL:-}" ]; then
+  ok "Postgres backend configured"
+else
+  warn "no DATABASE_URL/POSTGRES_URL; SQLite will be used (fine locally, not on Vercel)"
+fi
+
+if [ -f vercel.json ]; then
+  if grep -q "go mod download" vercel.json 2>/dev/null; then
+    ok "vercel.json downloads Go modules before the build"
+  else
+    warn "vercel.json exists but does not run 'go mod download'"
+  fi
+else
+  warn "no vercel.json; add one if deploying to Vercel"
 fi
 
 if [ -d app ] && find app -type d -name '*\[*' 2>/dev/null | grep -q .; then

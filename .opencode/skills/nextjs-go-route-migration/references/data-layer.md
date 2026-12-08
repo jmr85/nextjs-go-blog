@@ -173,6 +173,132 @@ A JSON file is fine for a read-mostly demo:
 
 SQLite is the better default once you need concurrent writes, queries, or durability.
 
+## Postgres for serverless/Vercel
+
+Vercel Functions have a **read-only filesystem except `/tmp`**, and `/tmp` is per-instance and ephemeral. SQLite cannot persist writes there. Use Postgres when deploying to Vercel or any serverless platform.
+
+Keep the handlers on an interface so the local SQLite path stays fast:
+
+```go
+type Repository interface {
+	GetPost(ctx context.Context, slug string) (*Post, error)
+	ListPosts(ctx context.Context, params ListParams) ([]Post, int, error)
+	CreatePost(ctx context.Context, input PostInput) (*Post, error)
+	UpdatePost(ctx context.Context, slug string, patch PostPatch) (*Post, error)
+	DeletePost(ctx context.Context, slug string) error
+	ListTags(ctx context.Context) ([]TagCount, error)
+}
+```
+
+Choose the backend at startup:
+
+- `DATABASE_URL` (or `POSTGRES_URL`) set → Postgres.
+- Otherwise → SQLite.
+
+### pgx
+
+`github.com/jackc/pgx/v5` is pure Go and works with `CGO_ENABLED=0`.
+
+```go
+config, err := pgx.ParseConfig(dsn)
+if err != nil {
+	return err
+}
+// PgBouncer/Neon pooled connections do not support session-wide prepared statements.
+config.DefaultQueryExecMode = pgx.QueryExecModeSimpleProtocol
+
+db := stdlib.OpenDB(*config)
+db.SetMaxOpenConns(5)
+db.SetMaxIdleConns(2)
+db.SetConnMaxLifetime(5 * time.Minute)
+```
+
+Read the connection string from `DATABASE_URL`, then `POSTGRES_URL`, `POSTGRES_PRISMA_URL`, or `POSTGRES_URL_NON_POOLING`. Vercel Postgres/Neon integrations expose `POSTGRES_URL`.
+
+### Dialect differences
+
+| SQLite | Postgres |
+| --- | --- |
+| `?` placeholders | `$1`, `$2`, … |
+| `INTEGER PRIMARY KEY AUTOINCREMENT` | `BIGSERIAL PRIMARY KEY` / identity |
+| `TEXT` timestamps parsed in Go | `TIMESTAMPTZ` scanned into `time.Time` |
+| `INTEGER` 0/1 booleans | `BOOLEAN` |
+| `GROUP_CONCAT(t.name, '||')` | `STRING_AGG(t.name, '||')` |
+| `LIKE` | `ILIKE` for case-insensitive search |
+| `LastInsertId()` | `INSERT … RETURNING id` |
+| `PRAGMA` statements | not needed |
+| `INSERT … ON CONFLICT` | same, plus `ON CONFLICT DO NOTHING` |
+
+`GROUP BY p.id` with the other `p.*` columns is valid in Postgres because `id` is the primary key.
+
+### Schema and seed
+
+Use `CREATE TABLE IF NOT EXISTS` on startup. For first-run seeding across cold starts, take a transaction-scoped advisory lock:
+
+```go
+tx, err := db.BeginTx(ctx, nil)
+if err != nil {
+	return err
+}
+defer tx.Rollback()
+
+if _, err := tx.ExecContext(ctx, "SELECT pg_advisory_xact_lock($1)", seedLockID); err != nil {
+	return err
+}
+var count int
+if err := tx.QueryRowContext(ctx, "SELECT COUNT(*) FROM posts").Scan(&count); err != nil {
+	return err
+}
+if count == 0 {
+	// insert seed posts
+}
+return tx.Commit()
+```
+
+For evolving schemas, use versioned migrations instead of editing the create statements in place.
+
+### Testing Postgres
+
+Add an integration test guarded by an env var:
+
+```go
+dsn := os.Getenv("TEST_DATABASE_URL")
+if dsn == "" {
+	t.Skip("TEST_DATABASE_URL not set")
+}
+```
+
+Run it against a disposable database:
+
+```bash
+podman run --rm -d --name blog-pg \
+  -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=blog \
+  -p 5433:5432 docker.io/library/postgres:16-alpine
+
+TEST_DATABASE_URL="postgres://postgres:postgres@127.0.0.1:5433/blog?sslmode=disable" \
+  CGO_ENABLED=0 go test -count=1 ./internal/store -run TestPostgres
+```
+
+The tests truncate tables. Never point `TEST_DATABASE_URL` at production data.
+
+For the full HTTP smoke test:
+
+```bash
+SMOKE_DATABASE_URL="postgres://…/smoke_db?sslmode=require" pnpm test:smoke
+```
+
+### Vercel checklist
+
+- Set `DATABASE_URL` (or `POSTGRES_URL`) in the project environment.
+- Set `BLOG_SITE_URL` and `BLOG_WRITE_TOKEN`.
+- Build command: `go mod download && pnpm build`.
+- Do not set `BLOG_DB_PATH` on Vercel.
+- Use a project name without dots.
+- Choose a function region close to the database.
+- Disable Deployment Protection for the public domain if server components self-fetch the API.
+
+See `docs/vercel.md` in the reference implementation for the full guide.
+
 ## The `[slug]` tidy problem
 
 `go mod tidy`, `go list ./...`, `go test ./...`, and `go vet ./...` fail when the module contains a directory like `app/api/posts/[slug]`:

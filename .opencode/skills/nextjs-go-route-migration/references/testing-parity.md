@@ -35,6 +35,30 @@ Test at least:
 - cookies/headers if applicable
 - HEAD/OPTIONS via integration, not unit tests
 
+## Layer 1b: Postgres integration
+
+If the production backend is Postgres, test it against a disposable database. Guard the test with `TEST_DATABASE_URL` so normal `go test ./internal/...` stays fast:
+
+```go
+dsn := os.Getenv("TEST_DATABASE_URL")
+if dsn == "" {
+	t.Skip("TEST_DATABASE_URL not set")
+}
+```
+
+Run a container:
+
+```bash
+podman run --rm -d --name blog-pg \
+  -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=blog \
+  -p 5433:5432 docker.io/library/postgres:16-alpine
+
+TEST_DATABASE_URL="postgres://postgres:postgres@127.0.0.1:5433/blog?sslmode=disable" \
+  CGO_ENABLED=0 go test -count=1 ./internal/store -run TestPostgres
+```
+
+Test the same CRUD, filters, drafts, conflicts, and tag counts as SQLite. The tests should truncate tables; never point `TEST_DATABASE_URL` at production.
+
 ## Layer 2: production integration
 
 Run the real Next.js server and hit the compiled Go route:
@@ -42,6 +66,12 @@ Run the real Next.js server and hit the compiled Go route:
 ```bash
 pnpm build
 node scripts/smoke.mjs
+```
+
+To run the same smoke test against a disposable Postgres database:
+
+```bash
+SMOKE_DATABASE_URL="postgres://…/smoke_db?sslmode=require" pnpm test:smoke
 ```
 
 A good smoke test covers:

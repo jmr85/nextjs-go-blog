@@ -252,3 +252,67 @@ This build of Next.js is missing the Switchyard binary...
 **Cause:** The Go executable targets the build host.
 
 **Fix:** Build and run on the same OS/architecture, or build in the same container image.
+
+## 29. SQLite fails or loses writes on Vercel
+
+**Symptom:** `store_unavailable`, `read-only file system`, or posts disappear after a cold start.
+
+**Cause:** Vercel Functions have a read-only filesystem except `/tmp`; `/tmp` is per-instance and ephemeral.
+
+**Fix:** Use a hosted Postgres (`pgx`) and set `DATABASE_URL`/`POSTGRES_URL`. Do not use SQLite on Vercel.
+
+## 30. Vercel build fails on Go modules
+
+**Symptom:** `missing go.sum entry`, `cannot find module`, or a Go build error on Vercel but not locally.
+
+**Cause:** Next.js compiles Go but does not download modules.
+
+**Fix:** Set the build command to `go mod download && pnpm build`, commit `go.sum`, and keep `go.mod` at the repo root.
+
+## 31. Vercel project name contains a dot
+
+**Symptom:** The Next build succeeds, then the Go image push fails with `NAME_INVALID` or an invalid project slug.
+
+**Cause:** A reported Vercel bug with dots in project slugs for Go images.
+
+**Fix:** Rename the Vercel project to a slug without dots, e.g. `nextjs-go-blog`.
+
+## 32. Postgres prepared statement errors with a pooler
+
+**Symptom:** `prepared statement ... does not exist` or errors with PgBouncer/Neon pooled connections.
+
+**Cause:** Session-wide prepared statements are not supported by transaction pooling.
+
+**Fix:** Use `pgx.ParseConfig`, set `DefaultQueryExecMode = pgx.QueryExecModeSimpleProtocol`, and open with `stdlib.OpenDB`.
+
+## 33. Postgres seed runs twice
+
+**Symptom:** Duplicate seed rows or a unique-constraint error during cold starts.
+
+**Cause:** Multiple instances see an empty table and seed concurrently.
+
+**Fix:** Take a transaction-scoped advisory lock (`pg_advisory_xact_lock`) before checking the count, and seed inside that transaction.
+
+## 34. Postgres query fails on `?` placeholders
+
+**Symptom:** `syntax error at or near "$1"` or a query that works in SQLite fails in Postgres.
+
+**Cause:** SQLite uses `?`; Postgres uses `$1`, `$2`, …
+
+**Fix:** Port placeholders, `GROUP_CONCAT` → `STRING_AGG`, `LIKE` → `ILIKE`, `LastInsertId` → `RETURNING id`, and `INTEGER` booleans → `BOOLEAN`.
+
+## 35. Vercel home page returns a login page
+
+**Symptom:** The deployment is protected and server components fetching `/api/...` receive Vercel Authentication.
+
+**Cause:** Deployment Protection intercepts the self-fetch.
+
+**Fix:** Disable protection for the public production domain, or move the fetch to the client for protected previews.
+
+## 36. `go.mod` requires a newer Go than expected
+
+**Symptom:** A contributor with Go 1.24 cannot build; `go.mod` says `go 1.25.0`.
+
+**Cause:** A dependency (or a transitive test dependency) raised the Go floor.
+
+**Fix:** Either install the version in `go.mod` (Vercel reads it) or pin older dependency versions. Document the real minimum, not just Next.js's minimum.

@@ -62,7 +62,7 @@ export default nextConfig;
 Requirements:
 
 - Turbopack (Webpack is unsupported).
-- Go 1.24+ on `PATH`, or `TURBOPACK_GO` pointing at the executable.
+- Go 1.24+ on `PATH`, or `TURBOPACK_GO` pointing at the executable. This demo's `go.mod` resolves to Go 1.25 because of its dependencies; Vercel reads that directive.
 - One Go module for all Go routes, or no module at all.
 - No `route.ts` at the same URL as a `route.go`.
 
@@ -221,6 +221,38 @@ db.Exec("PRAGMA foreign_keys=ON;")
 
 `github.com/mattn/go-sqlite3` requires CGO and will not build in Next's Go pipeline. `modernc.org/sqlite` is pure Go. Pin a version compatible with your Go toolchain; `v1.40.0` requires Go 1.24.
 
+### Postgres in production
+
+SQLite is fine locally or on a self-hosted platform with a persistent volume. **Vercel Functions have a read-only filesystem except `/tmp`, which is per-instance and ephemeral.** A SQLite file cannot persist writes there.
+
+The clean pattern is a storage interface:
+
+```go
+type Repository interface {
+	GetPost(ctx context.Context, slug string) (*Post, error)
+	ListPosts(ctx context.Context, params ListParams) ([]Post, int, error)
+	CreatePost(ctx context.Context, input PostInput) (*Post, error)
+	UpdatePost(ctx context.Context, slug string, patch PostPatch) (*Post, error)
+	DeletePost(ctx context.Context, slug string) error
+	ListTags(ctx context.Context) ([]TagCount, error)
+}
+```
+
+Then choose the backend at startup:
+
+- `DATABASE_URL`/`POSTGRES_URL` set → Postgres via `pgx`.
+- Otherwise → SQLite.
+
+Postgres notes:
+
+- `github.com/jackc/pgx/v5` is pure Go and works with `CGO_ENABLED=0`.
+- Use `pgx.ParseConfig`, set `DefaultQueryExecMode = pgx.QueryExecModeSimpleProtocol` for PgBouncer/Neon pooled connections, and open with `stdlib.OpenDB`.
+- Dialect differences: `$1` placeholders, `BIGSERIAL`, `TIMESTAMPTZ`, `BOOLEAN`, `STRING_AGG`, `ILIKE`, `RETURNING id`, `ON CONFLICT`.
+- Create the schema with `CREATE TABLE IF NOT EXISTS` and use an advisory lock (`pg_advisory_xact_lock`) so concurrent cold starts do not seed twice.
+- On Vercel, set the build command to `go mod download && pnpm build`; Next does not download Go modules.
+
+See [`docs/vercel.md`](vercel.md) for the deployment guide.
+
 ### Process model
 
 - `next dev`: each Go route can run in its own process. Do not rely on in-memory state shared across routes.
@@ -328,7 +360,10 @@ pnpm start
 - `next build` compiles all Go routes into one executable and does not need Go at runtime.
 - `output: 'standalone'` copies the executable with its permissions.
 - The build target is the host OS/architecture; CGO is disabled.
-- Adapter platforms need `runtime: 'go'` support.
+- Adapter platforms need `runtime: 'go'` support. Vercel's Go runtime is Beta; Next.js `route.go` is experimental.
+- On Vercel, set `DATABASE_URL` and use `go mod download && pnpm build`. Do not use SQLite: the filesystem is read-only except ephemeral `/tmp`.
+- Use a Vercel project name without dots; a dot in the project slug has been reported to break the Go image push.
+- Server components that fetch the deployment's own API can be blocked by Vercel Deployment Protection on preview deployments.
 - Runtime file reads are not traced. Use `go:embed` for schema, seed data, and assets.
 - `next.config` env inlining does not apply to Go; read the process environment.
 - A panic aborts the HTTP connection. Wrap handlers with recovery middleware and only write a 500 if headers have not been sent.
@@ -358,3 +393,6 @@ pnpm start
 - [Next.js 16.5 release notes](https://nextjs.org/blog/next-16-5#go-route-handlers)
 - [Native Languages in Next.js](https://nextjs.org/blog/native-languages-in-nextjs)
 - [`modernc.org/sqlite`](https://modernc.org/sqlite)
+- [`pgx`](https://github.com/jackc/pgx)
+- [Vercel Go runtime](https://vercel.com/docs/functions/runtimes/go)
+- [Vercel filesystem support](https://vercel.com/docs/functions/runtimes#file-system-support)

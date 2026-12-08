@@ -1,6 +1,7 @@
 package store
 
 import (
+	"context"
 	"errors"
 	"time"
 )
@@ -64,4 +65,17 @@ type TagCount struct {
 type Options struct {
 	// Seed inserts the bundled demo posts when the database is empty.
 	Seed bool
+}
+
+// Repository is the storage contract used by the HTTP handlers. SQLite is the
+// local default; Postgres is used when DATABASE_URL is configured (Vercel).
+type Repository interface {
+	Ping(ctx context.Context) error
+	Close() error
+	GetPost(ctx context.Context, slug string) (*Post, error)
+	ListPosts(ctx context.Context, params ListParams) ([]Post, int, error)
+	CreatePost(ctx context.Context, input PostInput) (*Post, error)
+	UpdatePost(ctx context.Context, slug string, patch PostPatch) (*Post, error)
+	DeletePost(ctx context.Context, slug string) error
+	ListTags(ctx context.Context) ([]TagCount, error)
 }

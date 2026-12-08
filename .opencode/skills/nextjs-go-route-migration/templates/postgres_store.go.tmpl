@@ -1,0 +1,83 @@
+package store
+
+import (
+	"context"
+	"database/sql"
+	_ "embed"
+	"fmt"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/stdlib"
+)
+
+//go:embed schema_postgres.sql
+var schemaSQL string
+
+// Postgres is the production backend for serverless/Vercel deployments.
+type Postgres struct {
+	db *sql.DB
+}
+
+func OpenPostgres(dsn string) (*Postgres, error) {
+	config, err := pgx.ParseConfig(dsn)
+	if err != nil {
+		return nil, fmt.Errorf("parse postgres dsn: %w", err)
+	}
+	// Required for PgBouncer/Neon pooled connections.
+	config.DefaultQueryExecMode = pgx.QueryExecModeSimpleProtocol
+
+	db := stdlib.OpenDB(*config)
+	db.SetMaxOpenConns(5)
+	db.SetMaxIdleConns(2)
+	db.SetConnMaxLifetime(5 * time.Minute)
+
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+
+	if err := db.PingContext(ctx); err != nil {
+		_ = db.Close()
+		return nil, fmt.Errorf("ping postgres: %w", err)
+	}
+	if _, err := db.ExecContext(ctx, schemaSQL); err != nil {
+		_ = db.Close()
+		return nil, fmt.Errorf("apply schema: %w", err)
+	}
+	return &Postgres{db: db}, nil
+}
+
+func (p *Postgres) Close() error { return p.db.Close() }
+
+func (p *Postgres) Ping(ctx context.Context) error { return p.db.PingContext(ctx) }
+
+// Get{{ENTITY}} returns one row by slug.
+func (p *Postgres) Get{{ENTITY}}(ctx context.Context, slug string) (*{{ENTITY}}, error) {
+	row := p.db.QueryRowContext(ctx, `
+		SELECT id, slug, title, body, published, created_at, updated_at
+		FROM items
+		WHERE slug = $1
+	`, slug)
+
+	var item {{ENTITY}}
+	var created, updated time.Time
+	if err := row.Scan(&item.ID, &item.Slug, &item.Title, &item.Body, &item.Published, &created, &updated); err != nil {
+		return nil, fmt.Errorf("get: %w", err)
+	}
+	item.CreatedAt = created.UTC()
+	item.UpdatedAt = updated.UTC()
+	return &item, nil
+}
+
+// Create{{ENTITY}} inserts one row and returns its id.
+func (p *Postgres) Create{{ENTITY}}(ctx context.Context, input {{ENTITY}}Input) (*{{ENTITY}}, error) {
+	now := time.Now().UTC()
+	var id int64
+	if err := p.db.QueryRowContext(ctx, `
+		INSERT INTO items (slug, title, body, published, created_at, updated_at)
+		VALUES ($1, $2, $3, $4, $5, $6)
+		RETURNING id
+	`, input.Slug, input.Title, input.Body, input.Published, now, now).Scan(&id); err != nil {
+		return nil, fmt.Errorf("insert: %w", err)
+	}
+	return p.Get{{ENTITY}}(ctx, input.Slug)
+}

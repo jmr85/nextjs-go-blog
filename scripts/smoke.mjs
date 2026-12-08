@@ -6,6 +6,7 @@ import path from "node:path";
 const port = Number(process.env.SMOKE_PORT ?? 3107);
 const baseUrl = `http://127.0.0.1:${port}`;
 const dbPath = path.join(process.cwd(), "data", "smoke.db");
+const postgresUrl = process.env.SMOKE_DATABASE_URL;
 const token = "smoke-token";
 
 if (!existsSync(path.join(process.cwd(), ".next"))) {
@@ -13,8 +14,35 @@ if (!existsSync(path.join(process.cwd(), ".next"))) {
   process.exit(1);
 }
 
-for (const suffix of ["", "-shm", "-wal"]) {
-  rmSync(`${dbPath}${suffix}`, { force: true });
+if (postgresUrl) {
+  console.log("Smoke test backend: Postgres (SMOKE_DATABASE_URL)");
+} else {
+  console.log("Smoke test backend: SQLite (temporary file)");
+  for (const suffix of ["", "-shm", "-wal"]) {
+    rmSync(`${dbPath}${suffix}`, { force: true });
+  }
+}
+
+const serverEnv = {
+  ...process.env,
+  PORT: String(port),
+  BLOG_WRITE_TOKEN: token,
+  BLOG_SITE_URL: baseUrl,
+};
+
+if (postgresUrl) {
+  serverEnv.DATABASE_URL = postgresUrl;
+  delete serverEnv.BLOG_DB_PATH;
+  delete serverEnv.POSTGRES_URL;
+  delete serverEnv.POSTGRES_PRISMA_URL;
+  delete serverEnv.POSTGRES_URL_NON_POOLING;
+} else {
+  // Force SQLite even if the shell or .env.local defines a Postgres URL.
+  serverEnv.DATABASE_URL = "";
+  serverEnv.POSTGRES_URL = "";
+  serverEnv.POSTGRES_PRISMA_URL = "";
+  serverEnv.POSTGRES_URL_NON_POOLING = "";
+  serverEnv.BLOG_DB_PATH = dbPath;
 }
 
 const server = spawn(
@@ -22,13 +50,7 @@ const server = spawn(
   ["node_modules/next/dist/bin/next", "start"],
   {
     cwd: process.cwd(),
-    env: {
-      ...process.env,
-      PORT: String(port),
-      BLOG_DB_PATH: dbPath,
-      BLOG_WRITE_TOKEN: token,
-      BLOG_SITE_URL: baseUrl,
-    },
+    env: serverEnv,
     stdio: ["ignore", "pipe", "pipe"],
   },
 );
@@ -173,7 +195,9 @@ try {
       resolve();
     });
   });
-  for (const suffix of ["", "-shm", "-wal"]) {
-    rmSync(`${dbPath}${suffix}`, { force: true });
+  if (!postgresUrl) {
+    for (const suffix of ["", "-shm", "-wal"]) {
+      rmSync(`${dbPath}${suffix}`, { force: true });
+    }
   }
 }

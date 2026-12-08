@@ -1,6 +1,6 @@
 ---
 name: nextjs-go-route-migration
-description: Migrate Next.js App Router route.ts handlers to experimental Go route.go handlers. Use when adding Go Route Handlers, converting TypeScript API routes to Go, enabling experimental.goRoutes, choosing JSON/SQLite storage for Go routes, writing parity tests, or debugging Go route build/runtime issues such as CGO-disabled SQLite, bracket route directories, ParamValues, or deployment.
+description: Migrate Next.js App Router route.ts handlers to experimental Go route.go handlers. Use when adding Go Route Handlers, converting TypeScript API routes to Go, enabling experimental.goRoutes, choosing JSON/SQLite/Postgres storage for Go routes, writing parity tests, or debugging Go route build/runtime issues such as CGO-disabled SQLite, bracket route directories, ParamValues, Vercel deployment, or Postgres pooling.
 license: MIT
 metadata:
   author: jmr85
@@ -54,7 +54,7 @@ If any of these are unknown, inspect the code and the route handlers before prop
 5. **`route.ts` and `route.go` cannot share a URL.** Remove the TypeScript handler only after parity is green.
 6. **Go routes are always dynamic.** Do not promise ISR, static export, or `generateStaticParams`.
 7. **Assume one shared Go process in production.** Do not put request state in global variables.
-8. **CGO is disabled.** Use pure-Go dependencies; for SQLite use `modernc.org/sqlite`, not `mattn/go-sqlite3`.
+8. **CGO is disabled.** Use pure-Go dependencies; for SQLite use `modernc.org/sqlite`, not `mattn/go-sqlite3`. For Vercel/serverless use Postgres (`pgx`), not SQLite.
 9. **Builds do not download Go modules.** Run `go mod download` in CI and commit `go.sum`.
 10. **Test `next start` without Go in `PATH`.** That is the production contract.
 
@@ -120,7 +120,7 @@ Always set headers before `WriteHeader`. Use one error envelope across handlers.
 
 ### 6. Rebuild the data layer
 
-If the route uses Prisma/Drizzle, reimplement the queries in Go or keep the route in TypeScript. For SQLite, use `modernc.org/sqlite` with WAL and a busy timeout. See `references/data-layer.md`.
+If the route uses Prisma/Drizzle, reimplement the queries in Go or keep the route in TypeScript. For local/self-hosted SQLite, use `modernc.org/sqlite` with WAL and a busy timeout. For Vercel or any serverless platform, use Postgres (`pgx`) behind a `Repository` interface: the filesystem is read-only except ephemeral `/tmp`, so SQLite cannot persist. See `references/data-layer.md`.
 
 ### 7. Handle auth
 
@@ -197,6 +197,13 @@ pnpm build
 node scripts/smoke.mjs
 ```
 
+If the production backend is Postgres, also run the guarded integration test against a disposable database:
+
+```bash
+TEST_DATABASE_URL="postgres://…/test_db?sslmode=disable" \
+  CGO_ENABLED=0 go test -count=1 ./internal/store -run TestPostgres
+```
+
 Plus:
 
 - `next start` without Go in `PATH`.
@@ -220,6 +227,8 @@ Plus:
 - `templates/route.go.tmpl` — thin route wrapper.
 - `templates/handler.go.tmpl` — handler with params, JSON, validation, errors.
 - `templates/store.go.tmpl` — SQLite pure-Go open, pragmas, query.
+- `templates/postgres_store.go.tmpl` — Postgres/pgx open, pooled config, query.
+- `templates/schema_postgres.sql` — Postgres schema.
 - `templates/handler_test.go.tmpl` — `httptest` + `SetPathValue`.
 - `templates/next.config.ts.tmpl` — `goRoutes` config.
 - `templates/schema.sql` — minimal posts/tags schema.

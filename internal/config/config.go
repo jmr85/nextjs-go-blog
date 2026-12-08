@@ -19,6 +19,22 @@ func DBPath() string {
 	return defaultDBPath
 }
 
+// DatabaseURL returns the Postgres connection string when configured. Vercel
+// Postgres/Neon expose POSTGRES_URL; local setups usually use DATABASE_URL.
+func DatabaseURL() string {
+	for _, key := range []string{
+		"DATABASE_URL",
+		"POSTGRES_URL",
+		"POSTGRES_PRISMA_URL",
+		"POSTGRES_URL_NON_POOLING",
+	} {
+		if value := strings.TrimSpace(os.Getenv(key)); value != "" {
+			return value
+		}
+	}
+	return ""
+}
+
 // WriteToken protects POST/PATCH/DELETE when non-empty.
 func WriteToken() string {
 	return strings.TrimSpace(os.Getenv("BLOG_WRITE_TOKEN"))

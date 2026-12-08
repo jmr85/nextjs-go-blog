@@ -23,7 +23,11 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 - Keep `route.go` thin: it should only call `api.Handle(...)` from `internal/api`.
 - All third-party Go imports must live under `internal/`. This keeps `go mod tidy` away from bracket route directories.
 - Never run `go test ./...` or `go vet ./...` from the repo root. Use `./internal/...`.
-- SQLite is `modernc.org/sqlite` v1.40.0. Keep `CGO_ENABLED=0`; do not introduce `mattn/go-sqlite3`.
+- Local dev uses SQLite (`modernc.org/sqlite` v1.40.0). Production/Vercel uses Postgres (`pgx`) via `DATABASE_URL` or `POSTGRES_URL`.
+- The storage contract is `store.Repository`; SQLite (`*store.Store`) and Postgres (`*store.Postgres`) both implement it.
+- Keep `CGO_ENABLED=0`; do not introduce `mattn/go-sqlite3`.
+- Do not deploy SQLite to Vercel. Vercel Functions are read-only except ephemeral `/tmp`.
+- `vercel.json` sets `buildCommand` to `go mod download && pnpm build`; keep it.
 - Use `pnpm go:tidy` instead of raw `go mod tidy`.
 - `route.ts` and `route.go` cannot share a URL.
 - Before finishing, run: `pnpm lint`, `pnpm typecheck`, `pnpm test:go`, `pnpm build`, `pnpm test:smoke`.

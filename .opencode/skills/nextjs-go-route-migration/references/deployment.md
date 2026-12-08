@@ -40,7 +40,8 @@ Go handlers read the process environment. `next.config` env inlining does not ap
 
 | Variable | Purpose |
 | --- | --- |
-| `BLOG_DB_PATH` | SQLite file path. Use an absolute path in production. |
+| `DATABASE_URL` | Postgres connection string. When set, SQLite is ignored. `POSTGRES_URL` and the Neon aliases also work. |
+| `BLOG_DB_PATH` | SQLite file path. Use an absolute path in production; ignored when Postgres is configured. |
 | `BLOG_WRITE_TOKEN` | Bearer token for writes. Empty disables the guard. |
 | `BLOG_SITE_URL` | Public URL for RSS and absolute metadata. |
 
@@ -63,6 +64,40 @@ curl -fsS https://example.com/api/health
 ```
 
 Return `503` when the database ping fails.
+
+## Vercel
+
+Vercel can build and serve `route.go` with its Go runtime (Beta). Next.js `route.go` remains experimental.
+
+Configuration:
+
+```json
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "nextjs",
+  "buildCommand": "go mod download && pnpm build"
+}
+```
+
+- Vercel reads the Go version from the root `go.mod` (and `toolchain` if present).
+- `go mod download` is required: `next build` compiles Go but does not download modules.
+- Set `DATABASE_URL` (or use the integration's `POSTGRES_URL`) for Postgres.
+- Set `BLOG_SITE_URL` and `BLOG_WRITE_TOKEN`.
+- Do not set `BLOG_DB_PATH` on Vercel.
+- Use a project name without dots; a dot in the slug has been reported to break the Go image push.
+- Vercel Functions have a read-only filesystem except `/tmp`; `/tmp` is per-instance and ephemeral. Do not use SQLite in production.
+- Server components that fetch the deployment's own `/api/...` can be blocked by Deployment Protection on previews. Disable protection for the public domain or use a client-side fetch.
+- Choose a function region close to the database.
+
+Verify:
+
+```bash
+curl -fsS https://your-project.vercel.app/api/health
+```
+
+Expected: `{"status":"ok","runtime":"go",...,"database":"ok"}`.
+
+See `docs/vercel.md` in the reference implementation for a step-by-step guide.
 
 ## Observability
 

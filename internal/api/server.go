@@ -14,13 +14,13 @@ import (
 
 // Server bundles the dependencies shared by all Go route handlers.
 type Server struct {
-	Store      *store.Store
+	Store      store.Repository
 	WriteToken string
 	SiteURL    string
 }
 
 // New builds a Server. Tests use this directly; route.go uses Default.
-func New(st *store.Store, writeToken, siteURL string) *Server {
+func New(st store.Repository, writeToken, siteURL string) *Server {
 	return &Server{
 		Store:      st,
 		WriteToken: writeToken,
@@ -46,12 +46,28 @@ func Default() (*Server, error) {
 		return defaultServer, nil
 	}
 
-	st, err := store.Open(config.DBPath())
+	var (
+		st      store.Repository
+		err     error
+		backend string
+	)
+	if dsn := config.DatabaseURL(); dsn != "" {
+		backend = "postgres"
+		st, err = store.OpenPostgres(dsn)
+	} else {
+		backend = "sqlite"
+		st, err = store.Open(config.DBPath())
+	}
 	if err != nil {
 		return nil, err
 	}
+
 	defaultServer = New(st, config.WriteToken(), config.SiteURL())
-	slog.Info("go route store ready", "driver", "modernc.org/sqlite", "path", config.DBPath())
+	if backend == "sqlite" {
+		slog.Info("go route store ready", "backend", backend, "path", config.DBPath())
+	} else {
+		slog.Info("go route store ready", "backend", backend)
+	}
 	return defaultServer, nil
 }
 
