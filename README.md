@@ -65,6 +65,24 @@ Vercel can build and serve `route.go` (Go runtime Beta), but **not with SQLite**
 
 Do not set `BLOG_DB_PATH` on Vercel. Full guide: [docs/vercel.md](docs/vercel.md).
 
+### Neon CLI
+
+This repository is already wired for Neon:
+
+- `neon.ts` is the branch policy (Postgres is implicit; Auth is disabled).
+- `.neon` and `.env.local` are gitignored.
+- `neon deploy` pulls the branch's `DATABASE_URL` into `.env.local`; the Go API reads it automatically.
+- The Neon MCP server and Neon agent skills are installed in the agent environment. Check them with `neon skills status --global`.
+
+After changing `neon.ts`:
+
+```bash
+neon config plan
+neon deploy
+```
+
+The pooled `DATABASE_URL` is used for application traffic. `DATABASE_URL_UNPOOLED` is available for direct/migration work.
+
 ## How it works
 
 ```text
@@ -135,6 +153,7 @@ scripts/
 docs/migration.md                # before/after and gotchas
 docs/vercel.md                   # Vercel + Postgres deployment guide
 vercel.json                      # Vercel build command for Go modules
+neon.ts                          # Neon branch policy (infrastructure as code)
 ```
 
 ## The migration

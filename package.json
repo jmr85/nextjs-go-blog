@@ -14,6 +14,8 @@
     "skill:install": "bash scripts/install-skill.sh"
   },
   "dependencies": {
+    "@neon/config": "^1.14.17",
+    "@neon/env": "^2.1.20",
     "@tailwindcss/typography": "^0.5.20",
     "next": "16.5.0",
     "react": "19.2.0",

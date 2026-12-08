@@ -18,6 +18,17 @@ Any hosted Postgres works. Common options:
 - **Neon** directly.
 - **Supabase** (use the pooled connection string).
 
+### Neon CLI
+
+This repository includes `neon.ts` and is linked with `.neon` locally:
+
+```bash
+neon config plan   # dry run
+neon deploy        # apply neon.ts and pull DATABASE_URL into .env.local
+```
+
+`neon deploy` writes `DATABASE_URL` and `DATABASE_URL_UNPOOLED` to `.env.local`; the Go API uses the pooled `DATABASE_URL` automatically. Keep `.env.local` and `.neon` out of git. The Neon MCP server and skills are installed in the agent environment; verify them with `neon skills status --global`.
+
 Copy a connection string compatible with `pgx`, for example:
 
 ```text

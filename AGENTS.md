@@ -28,6 +28,8 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 - Keep `CGO_ENABLED=0`; do not introduce `mattn/go-sqlite3`.
 - Do not deploy SQLite to Vercel. Vercel Functions are read-only except ephemeral `/tmp`.
 - `vercel.json` sets `buildCommand` to `go mod download && pnpm build`; keep it.
+- Neon is the production Postgres provider. `neon.ts` is infrastructure as code; run `neon config plan` and `neon deploy` after changing it. Never commit `.env.local` or `.neon`.
+- Use the pooled `DATABASE_URL` for application traffic; `DATABASE_URL_UNPOOLED` is for direct/migration work.
 - Use `pnpm go:tidy` instead of raw `go mod tidy`.
 - `route.ts` and `route.go` cannot share a URL.
 - Before finishing, run: `pnpm lint`, `pnpm typecheck`, `pnpm test:go`, `pnpm build`, `pnpm test:smoke`.
