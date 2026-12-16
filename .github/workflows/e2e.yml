@@ -50,6 +50,9 @@ jobs:
       - name: Download Go modules
         run: go mod download
 
+      - name: Install Playwright ffmpeg
+        run: pnpm exec playwright install ffmpeg
+
       - name: Playwright E2E (Allure)
         run: pnpm test:e2e
 
