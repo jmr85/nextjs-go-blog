@@ -43,6 +43,7 @@ const child = spawn(
 );
 
 function shutdown(signal) {
+  removeDb();
   if (!child.killed) {
     child.kill(signal);
   }
@@ -50,6 +51,7 @@ function shutdown(signal) {
 
 process.on("SIGTERM", () => shutdown("SIGTERM"));
 process.on("SIGINT", () => shutdown("SIGINT"));
+process.on("exit", removeDb);
 
 child.on("exit", (code, signal) => {
   removeDb();
