@@ -244,6 +244,10 @@ Do not run `go test ./...` or `go vet ./...` from the repo root; use `./internal
 | `pnpm test:e2e` | Build and run the Playwright browser suite (isolated SQLite) |
 | `pnpm test:e2e:ui` | Build and open Playwright UI mode |
 | `pnpm test:e2e:report` | Open the last Playwright HTML report |
+| `pnpm test:go:junit` | Run Go tests and write JUnit XML for Allure |
+| `pnpm test:allure` | Run E2E + Go + smoke and generate the Allure report |
+| `pnpm allure:generate` | Generate `allure-report/` from `allure-results/` |
+| `pnpm allure:open` | Open the generated Allure report |
 | `pnpm go:tidy` | Tidy `go.mod`/`go.sum` safely |
 | `pnpm skill:install` | Symlink the migration skill into `~/.agents/skills` |
 
@@ -277,6 +281,25 @@ It covers:
 - mobile viewport and horizontal overflow
 
 `playwright-cli` is only used for exploration/screenshots; the committed suite runs with the Playwright test runner. Reports and traces are gitignored, and CI uploads `playwright-report/` on failure.
+
+### Allure Report (test dashboard)
+
+The project also generates an Allure 3 report that combines:
+
+- Playwright E2E via `allure-playwright` (8 tests, steps, environment info).
+- Go tests via `gotestsum` JUnit XML (12 tests; Postgres integration runs in CI with a `postgres:16` service).
+- Smoke HTTP via a small JUnit wrapper (1 test).
+
+```bash
+pnpm test:allure
+pnpm allure:open
+```
+
+The HTML report is generated in `allure-report/` (gitignored). Under CI, the report is uploaded as an artifact and, on pushes to `main`, published to GitHub Pages from the `gh-pages` branch:
+
+**https://jmr85.github.io/nextjs-go-blog/**
+
+Allure 3 on GitHub Pages shows charts and results for each run. Cross-run history/trends require Allure self-hosted storage (not enabled here).
 
 ## Environment
 

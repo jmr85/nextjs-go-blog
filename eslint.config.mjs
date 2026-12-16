@@ -14,6 +14,8 @@ const eslintConfig = defineConfig([
     "test-results/**",
     "blob-report/**",
     "playwright/.cache/**",
+    "allure-report/**",
+    "allure-results/**",
   ]),
 ]);
 

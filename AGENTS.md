@@ -33,6 +33,7 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 - Use `pnpm go:tidy` instead of raw `go mod tidy`.
 - `route.ts` and `route.go` cannot share a URL.
 - Browser E2E lives in `e2e/` and runs with `@playwright/test` against an isolated SQLite DB (`scripts/e2e-server.mjs`). Never point the E2E suite at Neon production.
-- Before finishing, run: `pnpm lint`, `pnpm typecheck`, `pnpm test:go`, `pnpm build`, `pnpm test:smoke`, `pnpm test:e2e`.
+- Allure 3 results/reports live in gitignored `allure-results/` and `allure-report/`. `pnpm test:allure` combines Playwright, Go JUnit and smoke; CI publishes the report to the `gh-pages` branch (GitHub Pages). Do not commit generated reports.
+- Before finishing, run: `pnpm lint`, `pnpm typecheck`, `pnpm test:go`, `pnpm build`, `pnpm test:smoke`, `pnpm test:e2e`, `pnpm test:allure`.
 - The production contract is `next start` working without Go in `PATH`.
 - Migration playbook: `docs/migration.md`. Reusable skill: `.opencode/skills/nextjs-go-route-migration`.

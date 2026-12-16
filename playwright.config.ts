@@ -1,4 +1,5 @@
 import { defineConfig } from "@playwright/test";
+import os from "node:os";
 
 const port = 3111;
 const baseURL = `http://127.0.0.1:${port}`;
@@ -11,7 +12,24 @@ export default defineConfig({
   retries: 0,
   timeout: 30_000,
   expect: { timeout: 7_500 },
-  reporter: [["list"], ["html", { open: "never" }]],
+  reporter: [
+    ["list"],
+    ["html", { open: "never" }],
+    [
+      "allure-playwright",
+      {
+        resultsDir: "allure-results",
+        detail: true,
+        suiteTitle: true,
+        environmentInfo: {
+          os_platform: os.platform(),
+          os_release: os.release(),
+          node_version: process.version,
+        },
+        globalLabels: [{ name: "layer", value: "e2e" }],
+      },
+    ],
+  ],
   use: {
     baseURL,
     // Use the Chrome installed on the machine (or ubuntu-latest in CI).
