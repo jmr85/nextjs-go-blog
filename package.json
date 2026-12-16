@@ -10,6 +10,9 @@
     "typecheck": "tsc --noEmit",
     "test:go": "CGO_ENABLED=0 go test ./internal/...",
     "test:smoke": "node scripts/smoke.mjs",
+    "test:e2e": "pnpm build && playwright test",
+    "test:e2e:ui": "pnpm build && playwright test --ui",
+    "test:e2e:report": "playwright show-report",
     "go:tidy": "bash scripts/go-tidy.sh",
     "skill:install": "bash scripts/install-skill.sh"
   },
@@ -24,6 +27,7 @@
     "remark-gfm": "^4.0.1"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.0",
     "@tailwindcss/postcss": "^4",
     "@types/node": "^24",
     "@types/react": "^19",

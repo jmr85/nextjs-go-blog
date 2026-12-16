@@ -241,6 +241,9 @@ Do not run `go test ./...` or `go vet ./...` from the repo root; use `./internal
 | `pnpm typecheck` | `tsc --noEmit` |
 | `pnpm test:go` | Go tests with CGO disabled |
 | `pnpm test:smoke` | Start `next start`, exercise the API, clean up (SQLite by default) |
+| `pnpm test:e2e` | Build and run the Playwright browser suite (isolated SQLite) |
+| `pnpm test:e2e:ui` | Build and open Playwright UI mode |
+| `pnpm test:e2e:report` | Open the last Playwright HTML report |
 | `pnpm go:tidy` | Tidy `go.mod`/`go.sum` safely |
 | `pnpm skill:install` | Symlink the migration skill into `~/.agents/skills` |
 
@@ -257,6 +260,23 @@ To run the same smoke test against a disposable Postgres database:
 SMOKE_DATABASE_URL="postgres://user:pass@host:5432/db?sslmode=require" \
   pnpm test:smoke
 ```
+
+### Browser E2E (Playwright)
+
+The browser suite uses `@playwright/test` with the system Chrome channel. It runs against a disposable SQLite database (`data/e2e.db`) and never touches Neon/Postgres:
+
+```bash
+pnpm test:e2e
+```
+
+It covers:
+
+- home, seeded cards, search, tag filter, empty state, RSS link
+- post detail Markdown/code and 404
+- admin token handling, create, edit, delete and persistence
+- mobile viewport and horizontal overflow
+
+`playwright-cli` is only used for exploration/screenshots; the committed suite runs with the Playwright test runner. Reports and traces are gitignored, and CI uploads `playwright-report/` on failure.
 
 ## Environment
 

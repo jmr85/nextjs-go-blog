@@ -35,7 +35,10 @@ export async function generateMetadata({
         description: post.excerpt,
       },
     };
-  } catch {
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 404) {
+      notFound();
+    }
     return { title: "Post no encontrado" };
   }
 }

@@ -432,6 +432,7 @@ export function AdminClient() {
               {posts.map((post) => (
                 <div
                   key={post.slug}
+                  data-testid={`admin-post-${post.slug}`}
                   className="rounded-xl border border-line bg-paper/70 p-4 transition hover:border-accent/30"
                 >
                   <div className="flex items-start justify-between gap-3">
